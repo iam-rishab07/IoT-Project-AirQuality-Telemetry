@@ -437,140 +437,331 @@ with status_col2:
         unsafe_allow_html=True
     )
 
+
 # ==========================================
-# 8. AREA-WISE PM2.5 COMPARISON
+# 8. GRAPH STYLE
+# ==========================================
+
+CHART_COLORS = [
+    "#3478C9",  # Blue
+    "#16A085",  # Teal
+    "#F39C5A",  # Orange
+    "#8E7CC3",  # Purple
+    "#E06C75"   # Coral
+]
+
+def style_chart(fig, height=360):
+    fig.update_layout(
+        template="plotly_white",
+        height=height,
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(
+            family="Arial",
+            size=13,
+            color="#26364A"
+        ),
+        title=dict(
+            font=dict(size=18, color="#172B4D"),
+            x=0.02,
+            xanchor="left"
+        ),
+        margin=dict(l=20, r=20, t=65, b=35),
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.02,
+            xanchor="left",
+            x=0
+        ),
+        xaxis=dict(
+            showgrid=False,
+            zeroline=False,
+            linecolor="#DCE5EF"
+        ),
+        yaxis=dict(
+            showgrid=True,
+            gridcolor="#E8EEF5",
+            zeroline=False,
+            linecolor="#DCE5EF"
+        ),
+        hoverlabel=dict(
+            bgcolor="white",
+            font_size=13,
+            font_color="#172B4D"
+        )
+    )
+
+    return fig
+
+
+# ==========================================
+# 9. PM2.5 AREA COMPARISON
 # ==========================================
 
 st.divider()
-
 st.header("📍 Area-wise Pollution Analysis")
 
 pm25_data = (
     filtered_df.groupby("area", as_index=False)["pm25"]
     .mean()
-    .sort_values("pm25", ascending=False)
+    .sort_values("pm25", ascending=True)
 )
 
 fig1 = px.bar(
     pm25_data,
-    x="area",
-    y="pm25",
+    x="pm25",
+    y="area",
+    orientation="h",
+    text="pm25",
     color="pm25",
-    color_continuous_scale="YlOrRd",
-    title="Average PM2.5 Levels Across Pune",
+    color_continuous_scale=[
+        "#B8DDEB",
+        "#5BA6D0",
+        "#3478C9",
+        "#244A7C"
+    ],
     labels={
         "area": "Area",
-        "pm25": "PM2.5 (µg/m³)"
-    }
+        "pm25": "Average PM2.5 (µg/m³)"
+    },
+    title="Average PM2.5 by Location"
+)
+
+fig1.update_traces(
+    texttemplate="%{text:.1f}",
+    textposition="outside",
+    marker_line_width=0,
+    cliponaxis=False,
+    hovertemplate="<b>%{y}</b><br>PM2.5: %{x:.1f} µg/m³<extra></extra>"
 )
 
 fig1.update_layout(
-    template="plotly_white",
-    xaxis_title="Sensor Location",
-    yaxis_title="PM2.5 (µg/m³)"
+    coloraxis_showscale=False,
+    xaxis_title="PM2.5 (µg/m³)",
+    yaxis_title="",
+    yaxis=dict(
+        categoryorder="total ascending",
+        showgrid=False
+    )
 )
 
-st.plotly_chart(fig1, use_container_width=True)
+style_chart(fig1, 350)
+
+st.plotly_chart(
+    fig1,
+    use_container_width=True,
+    config={"displayModeBar": False}
+)
 
 
 # ==========================================
-# 9. PM10 COMPARISON
+# 10. PM10 AREA COMPARISON
 # ==========================================
-
-st.subheader("PM10 Concentration by Area")
 
 pm10_data = (
     filtered_df.groupby("area", as_index=False)["pm10"]
     .mean()
-    .sort_values("pm10", ascending=False)
+    .sort_values("pm10", ascending=True)
 )
 
 fig2 = px.bar(
     pm10_data,
-    x="area",
-    y="pm10",
+    x="pm10",
+    y="area",
+    orientation="h",
+    text="pm10",
     color="pm10",
-    color_continuous_scale="Blues",
-    title="Average PM10 Levels Across Pune",
+    color_continuous_scale=[
+        "#C7E8E0",
+        "#69BFAE",
+        "#16A085",
+        "#126B5D"
+    ],
     labels={
         "area": "Area",
-        "pm10": "PM10 (µg/m³)"
-    }
+        "pm10": "Average PM10 (µg/m³)"
+    },
+    title="Average PM10 by Location"
 )
 
-fig2.update_layout(template="plotly_white")
+fig2.update_traces(
+    texttemplate="%{text:.1f}",
+    textposition="outside",
+    marker_line_width=0,
+    cliponaxis=False,
+    hovertemplate="<b>%{y}</b><br>PM10: %{x:.1f} µg/m³<extra></extra>"
+)
 
-st.plotly_chart(fig2, use_container_width=True)
+fig2.update_layout(
+    coloraxis_showscale=False,
+    xaxis_title="PM10 (µg/m³)",
+    yaxis_title="",
+    yaxis=dict(
+        categoryorder="total ascending",
+        showgrid=False
+    )
+)
+
+style_chart(fig2, 350)
+
+st.plotly_chart(
+    fig2,
+    use_container_width=True,
+    config={"displayModeBar": False}
+)
 
 
 # ==========================================
-# 10. POLLUTION TREND
+# 11. PM2.5 TREND OVER TIME
 # ==========================================
 
 st.divider()
+st.header("📈 Pollution Trend")
 
-st.header("📈 Pollution Trends Over Time")
-
-trend_data = filtered_df.sort_values("timestamp")
+# Group readings into one-minute averages
+trend_data = (
+    filtered_df
+    .set_index("timestamp")
+    .groupby("area")["pm25"]
+    .resample("1min")
+    .mean()
+    .reset_index()
+    .dropna()
+    .sort_values("timestamp")
+)
 
 fig3 = px.line(
     trend_data,
     x="timestamp",
     y="pm25",
     color="area",
+    color_discrete_sequence=CHART_COLORS,
     markers=True,
-    title="PM2.5 Sensor Readings Over Time",
     labels={
         "timestamp": "Time",
         "pm25": "PM2.5 (µg/m³)",
         "area": "Location"
-    }
+    },
+    title="PM2.5 Changes Over Time"
 )
 
-fig3.update_layout(template="plotly_white")
+fig3.update_traces(
+    line=dict(width=3),
+    marker=dict(size=6),
+    hovertemplate=(
+        "<b>%{fullData.name}</b><br>"
+        "Time: %{x|%H:%M}<br>"
+        "PM2.5: %{y:.1f} µg/m³"
+        "<extra></extra>"
+    )
+)
 
-st.plotly_chart(fig3, use_container_width=True)
+fig3.update_layout(
+    xaxis_title="Time",
+    yaxis_title="PM2.5 (µg/m³)"
+)
+
+style_chart(fig3, 420)
+
+st.plotly_chart(
+    fig3,
+    use_container_width=True,
+    config={"displayModeBar": False}
+)
 
 
 # ==========================================
-# 11. TEMPERATURE AND HUMIDITY
+# 12. TEMPERATURE AND HUMIDITY
 # ==========================================
 
 st.divider()
-
 st.header("🌡️ Environmental Conditions")
 
-col1, col2 = st.columns(2)
+environment_data = (
+    filtered_df.groupby("area", as_index=False)
+    .agg(
+        temperature=("temperature", "mean"),
+        humidity=("humidity", "mean")
+    )
+    .sort_values("area")
+)
 
-with col1:
+temp_col, humidity_col = st.columns(2)
+
+with temp_col:
 
     fig4 = px.bar(
-        filtered_df.groupby("area", as_index=False)["temperature"].mean(),
+        environment_data,
         x="area",
         y="temperature",
-        title="Average Temperature by Area",
-        color="temperature",
-        color_continuous_scale="Oranges"
+        color_discrete_sequence=["#F39C5A"],
+        text="temperature",
+        title="Average Temperature",
+        labels={
+            "area": "Location",
+            "temperature": "Temperature (°C)"
+        }
     )
 
-    fig4.update_layout(template="plotly_white")
+    fig4.update_traces(
+        texttemplate="%{text:.1f}°",
+        textposition="outside",
+        marker_line_width=0,
+        hovertemplate="<b>%{x}</b><br>Temperature: %{y:.1f} °C<extra></extra>"
+    )
 
-    st.plotly_chart(fig4, use_container_width=True)
+    fig4.update_layout(
+        xaxis_title="",
+        yaxis_title="Temperature (°C)",
+        yaxis_rangemode="tozero"
+    )
 
-with col2:
+    style_chart(fig4, 340)
+
+    st.plotly_chart(
+        fig4,
+        use_container_width=True,
+        config={"displayModeBar": False}
+    )
+
+
+with humidity_col:
 
     fig5 = px.bar(
-        filtered_df.groupby("area", as_index=False)["humidity"].mean(),
+        environment_data,
         x="area",
         y="humidity",
-        title="Average Humidity by Area",
-        color="humidity",
-        color_continuous_scale="Teal"
+        color_discrete_sequence=["#5BA6D0"],
+        text="humidity",
+        title="Average Humidity",
+        labels={
+            "area": "Location",
+            "humidity": "Humidity (%)"
+        }
     )
 
-    fig5.update_layout(template="plotly_white")
+    fig5.update_traces(
+        texttemplate="%{text:.1f}%",
+        textposition="outside",
+        marker_line_width=0,
+        hovertemplate="<b>%{x}</b><br>Humidity: %{y:.1f}%<extra></extra>"
+    )
 
-    st.plotly_chart(fig5, use_container_width=True)
+    fig5.update_layout(
+        xaxis_title="",
+        yaxis_title="Humidity (%)",
+        yaxis_rangemode="tozero"
+    )
+
+    style_chart(fig5, 340)
+
+    st.plotly_chart(
+        fig5,
+        use_container_width=True,
+        config={"displayModeBar": False}
+    )
+
 
 
 # ==========================================
